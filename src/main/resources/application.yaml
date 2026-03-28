@@ -1,0 +1,86 @@
+# Server configuration
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+# Strapi configuration
+strapi:
+  base-url: http://strapi-cms:1337
+
+# Logging
+logging:
+  config: classpath:log4j2-json-console.xml
+
+# HTTP client settings
+http:
+  client:
+    connect-timeout: 5000
+    read-timeout: 10000
+
+# OpenApi (Swagger)
+springdoc:
+  swagger-ui:
+    path: /openapi
+    disable-swagger-default-url: true
+    filter: true
+
+# Configuration => prometheus.yml:
+#   scrape_configs:
+#     metrics_path: '/actuator/prometheus'
+management:
+  otlp:
+    otel:
+      enabled: true
+    tracing:
+      endpoint: http://jaeger-collector.opentelemetry-operator:4318/v1/traces
+      protocol: http/protobuf
+  tracing:
+    baggage:
+      correlation:
+        enabled: true
+        fields: x-request-id
+      remote-fields: x-request-id, x-access-token
+    enabled: true
+    sampling:
+      probability: 1.0
+  endpoints:
+    enabled-by-default: false
+    web:
+      exposure:
+        include: "*"
+    jmx:
+      exposure:
+        exclude: "*"
+  endpoint:
+    health:
+      enabled: true
+      show-details: always
+      group:
+        liveness:
+          include: livenessState, livenessResponseCheck
+        readiness:
+          include: readinessState
+    loggers:
+      enabled: true
+    prometheus:
+      enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+platform:
+  logging:
+    aspect:
+      enabled: false
+    primary-url:
+      enabled: true
+  security:
+    enabled: false # todo: revert
+    whitelist:
+      - /openapi
+      - /v3/api-docs/**
+      - /swagger-ui/**
+      - /actuator/**

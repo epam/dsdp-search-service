@@ -1,0 +1,87 @@
+global:
+  deploymentStrategy: Recreate
+  imagePullSecrets: []
+
+affinity: {}
+
+automountServiceAccountToken: true
+
+container:
+  extraEnvVars: ""
+  extraVolumeMounts: ""
+  extraVolumes: ""
+  livenessProbe: |
+    httpGet:
+      path: /actuator/health/liveness
+      port: {{ .Values.container.port }}
+      httpHeaders:
+        - name: X-B3-Sampled
+          value: "0"
+    failureThreshold: 1
+    initialDelaySeconds: 180
+    periodSeconds: 20
+    successThreshold: 1
+    timeoutSeconds: 5
+  port: 8080
+  readinessProbe: |
+    httpGet:
+      path: /actuator/health/readiness
+      port: {{ .Values.container.port }}
+      httpHeaders:
+        - name: X-B3-Sampled
+          value: "0"
+    failureThreshold: 30
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 1
+  resources:
+    limits: {}
+    requests: {}
+  securityContext:
+    runAsUser: 1001
+  startupProbe: ""
+
+dnsPolicy: ClusterFirst
+
+extraInitContainers: ""
+
+fullnameOverride: ""
+
+image:
+  pullPolicy: IfNotPresent
+  pullSecrets:
+    - regcred
+  repository: search-service
+  tag: latest
+
+lifecycleHooks: {}
+
+nameOverride: ""
+
+nodeSelector: {}
+
+otelExporter:
+  endpoint: "http://jaeger-collector.opentelemetry-operator:4318/v1/traces"
+
+podAnnotations: {}
+
+podSecurityContext:
+  fsGroup: 1001
+
+replicas: 1
+
+schedulerName: default-scheduler
+
+service:
+  nodePort: ""
+  port: 8080
+  type: ClusterIP
+
+serviceAccount:
+  create: true
+  name: search-service
+
+terminationGracePeriodSeconds: 30
+
+tolerations: []
