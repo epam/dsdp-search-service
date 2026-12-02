@@ -1,0 +1,33 @@
+{{- if .Values.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "search-service.name" . }}-{{ .Release.Namespace }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "search-service.labels" . | nindent 4 }}
+spec:
+  endpoints:
+    - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+      interval: {{ .Values.serviceMonitor.interval }}
+      path: {{ .Values.serviceMonitor.scrapePath }}
+      scheme: http
+      targetPort: {{ .Values.service.port }}
+      {{- if .Values.istio.sidecar.enabled }}
+      relabelings:
+        - sourceLabels:
+            - __meta_kubernetes_service_name
+            - __meta_kubernetes_namespace
+            - __address__
+          regex: '([^;]+);([^;]+);[^:]+:(\d+)'
+          replacement: '${1}.${2}.svc:${3}'
+          targetLabel: __address__
+      {{- end }}
+  jobLabel: {{ include "search-service.name" . }}
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  selector:
+    matchLabels:
+      {{- include "search-service.selectorLabels" . | nindent 6 }}
+{{- end }}

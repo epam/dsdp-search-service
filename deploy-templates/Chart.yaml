@@ -22,8 +22,8 @@ version: 0.1.0
 # follow Semantic Versioning. They should reflect the version the application is using.
 appVersion: 0.1.0
 
-home: https://github.com/epmd-edp/java-maven-java17.git
+home: https://github.com/epam/dsdp-search-service
 sources:
-  - https://github.com/epmd-edp/java-maven-java17.git
+  - https://github.com/epam/dsdp-search-service
 maintainers:
   - name: DEV Team

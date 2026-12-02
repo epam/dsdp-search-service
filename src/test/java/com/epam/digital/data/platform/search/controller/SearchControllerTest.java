@@ -16,32 +16,34 @@
 
 package com.epam.digital.data.platform.search.controller;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
-
-import java.net.http.HttpClient;
-import java.net.http.HttpHeaders;
-import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
-import java.util.List;
-import java.util.Map;
-
-import static org.springframework.http.HttpHeaders.ACCEPT_LANGUAGE;
-
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.http.HttpHeaders.ACCEPT_LANGUAGE;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.epam.digital.data.platform.search.exception.ProxyException;
+import com.epam.digital.data.platform.search.model.SearchFilter;
+import com.epam.digital.data.platform.search.model.SearchResult;
+import com.epam.digital.data.platform.search.model.SearchResultHolder;
+import com.epam.digital.data.platform.search.model.SearchableEntity;
+import com.epam.digital.data.platform.search.service.ISearchService;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 
 @ActiveProfiles("test")
 @SpringBootTest
@@ -50,22 +52,15 @@ class SearchControllerTest {
 
   @Autowired
   MockMvc mockMvc;
-  @MockBean
-  HttpClient httpClient;
+
+  @MockitoBean
+  ISearchService searchService;
 
   @Test
-  void shouldFindServices() throws Exception {
-    var response = mock(HttpResponse.class);
-    when(httpClient.send(any(), any())).thenReturn(response);
-    when(response.statusCode()).thenReturn(200);
-    when(response.body()).thenReturn("{\"result\":" +
-        "{\"services\":[{\"documentId\":\"serviceId\",\"title\":\"serviceTitle\"}]," +
-        "\"guides\":[{\"documentId\":\"guideId\",\"title\":\"guideTitle\"}]," +
-        "\"news\":[{\"documentId\":\"newsId\",\"title\":\"newsTitle\"}]}}");
-    when(response.headers()).thenReturn(HttpHeaders.of(
-        Map.of("Content-Type", List.of(MediaType.APPLICATION_JSON.getType())),
-        (name, value) -> true
-    ));
+  void shouldReturnFoundEntities() throws Exception {
+    var entity = new SearchableEntity("serviceId", "service", "serviceTitle", List.of(), Map.of());
+    when(searchService.search(any())).thenReturn(
+        new SearchResultHolder(new SearchResult(List.of(entity), null)));
 
     mockMvc
         .perform(get("/api/search?query=test")
@@ -73,36 +68,30 @@ class SearchControllerTest {
         .andExpectAll(
             status().isOk(),
             content().contentType(MediaType.APPLICATION_JSON),
-            jsonPath("$.result.services[0].title", is("serviceTitle")),
-            jsonPath("$.result.guides[0].title", is("guideTitle")),
-            jsonPath("$.result.news[0].title", is("newsTitle")));
+            jsonPath("$.result.items[0].documentId", is("serviceId")),
+            jsonPath("$.result.items[0].type", is("service")),
+            jsonPath("$.result.items[0].title", is("serviceTitle")));
   }
 
   @Test
-  void internalServerErrorIfProxyResponseIsUnparsable() throws Exception {
-    var response = mock(HttpResponse.class);
-    when(httpClient.send(any(), any())).thenReturn(response);
-    when(response.statusCode()).thenReturn(200);
-    when(response.body()).thenReturn("[{\"wrong_key\":\"wrong_value\"}]");
-    when(response.headers()).thenReturn(HttpHeaders.of(
-        Map.of("Content-Type", List.of(MediaType.APPLICATION_JSON.getType())),
-        (name, value) -> true
-    ));
+  void shouldPassQueryAndLocaleFromAcceptLanguageHeaderToService() throws Exception {
+    when(searchService.search(any())).thenReturn(
+        new SearchResultHolder(new SearchResult(List.of(), null)));
 
     mockMvc
         .perform(get("/api/search?query=test")
-            .header(ACCEPT_LANGUAGE, "en"))
-        .andExpectAll(
-            status().is5xxServerError(),
-            content().contentType(MediaType.APPLICATION_JSON));
+            .header(ACCEPT_LANGUAGE, "uk"))
+        .andExpect(status().isOk());
+
+    ArgumentCaptor<SearchFilter> captor = ArgumentCaptor.forClass(SearchFilter.class);
+    verify(searchService).search(captor.capture());
+    assertThat(captor.getValue().getQuery()).isEqualTo("test");
+    assertThat(captor.getValue().getLocale()).isEqualTo("uk");
   }
 
   @Test
-  void internalServerErrorIfProxyResponseIsNot2xx() throws Exception {
-    var response = mock(HttpResponse.class);
-    when(httpClient.send(any(), any())).thenReturn(response);
-    when(response.statusCode()).thenReturn(500);
-    when(response.headers()).thenReturn(HttpHeaders.of(Map.of(), (name, value) -> true));
+  void internalServerErrorIfSearchServiceFails() throws Exception {
+    when(searchService.search(any())).thenThrow(new ProxyException("Search failed"));
 
     mockMvc
         .perform(get("/api/search?query=test")
@@ -120,41 +109,5 @@ class SearchControllerTest {
         .andExpectAll(
             status().isBadRequest(),
             content().contentType(MediaType.APPLICATION_JSON));
-  }
-
-  @Test
-  void internalServerErrorIfTargetServerUnavailable() throws Exception {
-    when(httpClient.send(any(), any())).thenThrow(HttpTimeoutException.class);
-    mockMvc
-        .perform(get("/api/search?query=test")
-            .header(ACCEPT_LANGUAGE, "en"))
-        .andExpectAll(
-            status().is5xxServerError(),
-            content().contentType(MediaType.APPLICATION_JSON));
-  }
-
-  @Test
-  void internalServerErrorIfApplicationStopped() throws Exception {
-    when(httpClient.send(any(), any())).thenThrow(InterruptedException.class);
-    mockMvc
-        .perform(get("/api/search?query=test")
-            .header(ACCEPT_LANGUAGE, "en"))
-        .andExpectAll(
-            status().is5xxServerError(),
-            content().contentType(MediaType.APPLICATION_JSON));
-  }
-
-  @Test
-  void shouldAcceptLocaleFromAcceptLanguageHeader() throws Exception {
-    var response = mock(HttpResponse.class);
-    when(httpClient.send(any(), any())).thenReturn(response);
-    when(response.statusCode()).thenReturn(200);
-    when(response.body()).thenReturn("{}");
-    when(response.headers()).thenReturn(HttpHeaders.of(Map.of(), (name, value) -> true));
-
-    mockMvc
-        .perform(get("/api/search?query=test")
-            .header(ACCEPT_LANGUAGE, "en"))
-        .andExpect(status().isOk());
   }
 }

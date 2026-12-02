@@ -2,13 +2,14 @@
 
 ## Overview
 
-DDM Search Service is a Spring Boot microservice that provides search functionality for the EPAM Digital Data Management (DDM) platform. The service acts as a proxy layer between clients and Strapi CMS, enabling full-text search capabilities across content with support for localization.
+DDM Search Service is a Spring Boot microservice that provides search functionality for the EPAM Digital Data Management (DDM) platform. The service indexes CMS content into Elasticsearch and serves full-text search over it, with support for localization.
 
 ## Key Features
 
 - **Full-text search** - Search across entities with customizable query parameters
 - **Localization support** - Multi-language search with locale filtering
-- **Strapi CMS integration** - Seamless proxy to Strapi search API
+- **Elasticsearch search** - Queries a stored search template over the Elasticsearch read alias
+- **Content indexer webhook** - Receives editorial events from Strapi CMS over HTTP and indexes documents into Elasticsearch via a write alias
 - **OpenAPI documentation** - Interactive API documentation via Swagger UI
 - **Observability** - Built-in monitoring, tracing, and health checks
 - **Security** - Integration with DDM security starter for authentication/authorization
@@ -16,8 +17,8 @@ DDM Search Service is a Spring Boot microservice that provides search functional
 
 ## Technology Stack
 
-- **Java 17** - Modern Java runtime
-- **Spring Boot 3.2.0** - Application framework
+- **Java 21** - Modern Java runtime
+- **Spring Boot 4.1** - Application framework
 - **Spring Cloud Kubernetes** - Cloud-native configuration management
 - **OpenTelemetry** - Distributed tracing with Jaeger integration
 - **Prometheus** - Metrics collection and monitoring
@@ -27,7 +28,7 @@ DDM Search Service is a Spring Boot microservice that provides search functional
 
 ## Prerequisites
 
-- Java 17 or higher
+- Java 21 or higher
 - Maven 3.6+
 - Docker and Docker Compose (for local deployment)
 - Strapi CMS instance (or mock service)
@@ -102,6 +103,14 @@ curl -X GET "http://localhost:8080/api/search?query=service&locale=en"
   ]
 }
 ```
+
+## Elasticsearch Index and Search Template
+
+The service expects an Elasticsearch index (with read/write aliases) and a search template to exist
+before it starts. They are not created by this repository. The index settings, analyzers, mappings
+and the search template are defined in the registry-configuration repository, in
+[`pre-deploy/elasticsearch-bootstrap/scripts/elasticsearch-bootstrap.sh`](https://github.com/epam/edp-ddm-registry-configuration/blob/main/pre-deploy/elasticsearch-bootstrap/scripts/elasticsearch-bootstrap.sh)
+(synonym and stopword dictionaries live next to it in `scripts/data`).
 
 ### Environment-Specific Configuration
 

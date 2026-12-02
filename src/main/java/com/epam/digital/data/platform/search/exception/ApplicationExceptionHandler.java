@@ -46,7 +46,7 @@ public class ApplicationExceptionHandler extends BaseRestExceptionHandler {
   @Override
   protected ResponseEntity<Object> handleHandlerMethodValidationException(
       HandlerMethodValidationException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-    log.error(BAD_REQUEST_EXCEPTION, ex);
+    log.warn(BAD_REQUEST_EXCEPTION, ex);
     return ResponseEntity.status(HttpStatus.BAD_REQUEST)
         .body(ValidationErrorDto.builder()
             .traceId(traceService.getRequestId())
@@ -66,6 +66,32 @@ public class ApplicationExceptionHandler extends BaseRestExceptionHandler {
             .code(String.valueOf(HttpStatus.INTERNAL_SERVER_ERROR))
             .message(PROXY_EXCEPTION)
             .messageKey(PROXY_EXCEPTION)
+            .build());
+  }
+
+  @ExceptionHandler(RequestValidationException.class)
+  public ResponseEntity<SystemErrorDto> handleRequestValidationException(
+      RequestValidationException exception) {
+    log.warn(BAD_REQUEST_EXCEPTION, exception);
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+        .body(SystemErrorDto.builder()
+            .traceId(traceService.getRequestId())
+            .code(String.valueOf(HttpStatus.BAD_REQUEST))
+            .message(exception.getMessage())
+            .messageKey(BAD_REQUEST_EXCEPTION)
+            .build());
+  }
+
+  @ExceptionHandler(ReindexInProgressException.class)
+  public ResponseEntity<SystemErrorDto> handleReindexInProgressException(
+      ReindexInProgressException exception) {
+    log.warn("Reindex in progress", exception);
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(SystemErrorDto.builder()
+            .traceId(traceService.getRequestId())
+            .code(String.valueOf(HttpStatus.CONFLICT))
+            .message(exception.getMessage())
+            .messageKey(ReindexInProgressException.MESSAGE_KEY)
             .build());
   }
 

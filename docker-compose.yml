@@ -1,15 +1,54 @@
 name: cms
 
 services:
-  search-service:
-    build: .
-    container_name: search-service
-    user: root
-    ports:
-      - "8081:8080"
-      - "5006:5005"
+  #search-service:
+  #  build: .
+  #  container_name: search-service
+  #  user: root
+  #  ports:
+  #    - "8081:8080"
+  #    - "5006:5005"
+  #  environment:
+  #    JAVA_OPTS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005 -Dspring.profiles.active=local"
+  #  depends_on:
+  #    elasticsearch:
+  #      condition: service_healthy
+  #  networks:
+  #    - cms-network
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.0
+    container_name: elasticsearch
     environment:
-      JAVA_OPTS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005 -Dspring.profiles.active=local"
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    healthcheck:
+      test: curl -s http://localhost:9200 >/dev/null || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cms-network
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.5.0
+    container_name: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: curl -s http://localhost:5601/api/status >/dev/null || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - cms-network
 

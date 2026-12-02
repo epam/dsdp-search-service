@@ -1,10 +1,26 @@
 global:
+  deploymentMode: null
   deploymentStrategy: Recreate
   imagePullSecrets: []
+
+logLevel: info
+
+clusterName: ""  # cluster to deploy
+
+certificate:
+  elasticsearch:
+    enabled: false
+  issuerName: ""
 
 affinity: {}
 
 automountServiceAccountToken: true
+
+config:
+  spring:
+    threads:
+      virtual:
+        enabled: true
 
 container:
   extraEnvVars: ""
@@ -54,6 +70,11 @@ image:
     - regcred
   repository: search-service
   tag: latest
+  digest: ""
+
+istio:
+  sidecar:
+    enabled: false
 
 lifecycleHooks: {}
 
@@ -64,6 +85,9 @@ nodeSelector: {}
 otelExporter:
   endpoint: "http://jaeger-collector.opentelemetry-operator:4318/v1/traces"
 
+jaegerTracing:
+  enabled: false
+
 podAnnotations: {}
 
 podSecurityContext:
@@ -72,6 +96,20 @@ podSecurityContext:
 replicas: 1
 
 schedulerName: default-scheduler
+
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: kong
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: strapi-cms
+    - podSelector:
+        matchLabels:
+          tekton.dev/task: strapi-import
+  extraIngressFrom: []
 
 service:
   nodePort: ""
@@ -82,6 +120,44 @@ serviceAccount:
   create: true
   name: search-service
 
+serviceMonitor:
+  enabled: false
+  interval: 15s
+  scrapePath: /actuator/prometheus
+
 terminationGracePeriodSeconds: 30
 
 tolerations: []
+
+elasticsearch:
+  configurationSecretName: "elasticsearch-bsn-connection-details"
+  credentialsSecretName: "elasticsearch-search-service-connection-details"
+  ssl:
+    verifyCerts: true
+
+strapi:
+  baseUrl: "http://strapi-cms:1337"
+
+
+indexer:
+  enabled: true
+  webhook:
+    secretName: "strapi-search-webhook-token"
+  reindex:
+    locales: [en, az]
+    batchSize: 100
+    bulkSize: 500
+    fetchConcurrency: 4
+    types:
+      service:
+        collection: services
+        idPrefix: svc
+        contentField: serviceExplanation.description
+      guide:
+        collection: guides
+        idPrefix: gd
+        contentField: aboutContent
+      news:
+        collection: articles
+        idPrefix: nws
+        contentField: content

@@ -1,3 +1,14 @@
+spring:
+  application:
+    name: search-service
+  elasticsearch:
+    uris: ${ELASTICSEARCH_HOST:http://localhost:9200}
+    username: ${ELASTICSEARCH_USER:}
+    password: ${ELASTICSEARCH_PASSWORD:}
+  threads:
+    virtual:
+      enabled: true
+
 # Server configuration
 server:
   port: 8080
@@ -7,6 +18,41 @@ server:
 # Strapi configuration
 strapi:
   base-url: http://strapi-cms:1337
+
+# Elasticsearch configuration (optional, used when data-platform.search.proxy.type=elastic)
+elasticsearch:
+  read-alias: content-read-idx
+  write-alias: content-write-idx
+  template-id: content-search # Stored search template registered via create_search_template.sh
+  # true = highlight typo matches too, at ~150ms/query on a six-term query (grows with term
+  # count). false = the template passes a non-fuzzy highlight_query; ~11ms, but a typo'd query
+  # returns its results unmarked. Search results themselves are identical either way.
+  fuzzy-highlight: ${ELASTICSEARCH_FUZZY_HIGHLIGHT:false}
+  tag-reindex: # Throttle for the _update_by_query fan-out applied on tag events
+    requests-per-second: ${TAG_REINDEX_REQUESTS_PER_SECOND:500}
+    scroll-size: ${TAG_REINDEX_SCROLL_SIZE:500}
+
+# Search proxy type configuration
+data-platform:
+  search:
+    proxy:
+      type: elastic
+
+# Indexer webhook and reindex configuration
+search:
+  indexer:
+    enabled: ${SEARCH_INDEXER_ENABLED:false}
+    webhook:
+      token: ${SEARCH_INDEXER_WEBHOOK_TOKEN:} # Must match SEARCH_WEBHOOK_TOKEN on the Strapi-CMS side
+    reindex:
+      locales: [en, az]
+      batch-size: ${REINDEX_BATCH_SIZE:100}          # cms page size
+      bulk-size: ${REINDEX_BULK_SIZE:500}            # docs per ES _bulk request
+      fetch-concurrency: ${REINDEX_FETCH_CONCURRENCY:4}  # slices (content type, locale) fetched from the CMS
+      types:                   # mirrors INDEXED_TYPES in strapi-cms constants.ts
+        service: { collection: services, id-prefix: svc, content-field: serviceExplanation.description }
+        guide:   { collection: guides,   id-prefix: gd,  content-field: aboutContent }
+        news:    { collection: articles, id-prefix: nws, content-field: content }
 
 # Logging
 logging:
@@ -29,47 +75,55 @@ springdoc:
 #   scrape_configs:
 #     metrics_path: '/actuator/prometheus'
 management:
-  otlp:
-    otel:
-      enabled: true
-    tracing:
-      endpoint: http://jaeger-collector.opentelemetry-operator:4318/v1/traces
-      protocol: http/protobuf
   tracing:
     baggage:
       correlation:
         enabled: true
         fields: x-request-id
       remote-fields: x-request-id, x-access-token
-    enabled: true
     sampling:
       probability: 1.0
+  opentelemetry:
+    enabled: false
   endpoints:
-    enabled-by-default: false
     web:
       exposure:
         include: "*"
     jmx:
       exposure:
         exclude: "*"
+    access:
+      default: none
   endpoint:
     health:
-      enabled: true
-      show-details: always
+      access: read-only
+      show-details: never
       group:
         liveness:
           include: livenessState, livenessResponseCheck
         readiness:
           include: readinessState
-    loggers:
-      enabled: true
     prometheus:
-      enabled: true
+      access: read-only
   health:
     livenessstate:
       enabled: true
     readinessstate:
       enabled: true
+  metrics:
+    # Off-switch for the search instrumentation, no redeploy of code needed.
+    # Denies the meters by name prefix: the service still calls them, the registry
+    # turns them into no-ops. Set to false to disable.
+    enable:
+      search: ${SEARCH_METRICS_ENABLED:false}
+    distribution:
+      # Server-side histogram buckets for the search latency timer: Prometheus computes
+      # quantiles from these and they aggregate correctly across replicas. Client-side
+      # `percentiles` are per-instance and cannot be merged, so they mislead with >1 pod.
+      percentiles-histogram:
+        search.elasticsearch.duration: true
+      slo:
+        search.elasticsearch.duration: 10ms,25ms,50ms,100ms,250ms,500ms,1s
 
 platform:
   logging:
@@ -83,4 +137,7 @@ platform:
       - /openapi
       - /v3/api-docs/**
       - /swagger-ui/**
-      - /actuator/**
+      - /actuator/health/liveness
+      - /actuator/health/readiness
+      - /actuator/prometheus
+      - /_webhook/**   # guarded by X-Search-Indexer-Token, not JWT

@@ -61,7 +61,7 @@ spec:
       {{- end }}
       containers:
         - name: {{ include "search-service.name" . }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}{{ if .Values.image.digest }}@{{ .Values.image.digest }}{{ end }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           {{- with .Values.lifecycleHooks }}
           lifecycle:
@@ -75,10 +75,65 @@ spec:
             {{- with .Values.container.extraEnvVars }}
               {{- tpl . $ | nindent 12 }}
             {{- end }}
-            - name: SPRING_CLOUD_BOOTSTRAP_ENABLED
-              value: 'true'
-            - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: {{ .Values.otelExporter.endpoint }}
+            {{- if .Values.logLevel }}
+            {{- if has (.Values.logLevel | lower) (list "warn" "error") }}
+            - name: SPRING_MAIN_BANNER_MODE
+              value: 'off'
+            {{- end }}
+            - name: LOGGING_LEVEL_ROOT
+              value: {{ .Values.logLevel | upper | quote }}
+            {{- end }}
+            - name: SPRING_CONFIG_ADDITIONAL_LOCATION
+              value: 'file:/app/config/application.yaml'
+            - name: ELASTICSEARCH_ADDRESS1
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.elasticsearch.configurationSecretName }}
+                  key: address1
+            - name: ELASTICSEARCH_ADDRESS2
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.elasticsearch.configurationSecretName }}
+                  key: address2
+            - name: ELASTICSEARCH_ADDRESS3
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.elasticsearch.configurationSecretName }}
+                  key: address3
+            - name: ELASTICSEARCH_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.elasticsearch.configurationSecretName }}
+                  key: port
+            {{- if .Values.elasticsearch.ssl.verifyCerts }}
+            - name: ELASTICSEARCH_CACERT
+              valueFrom:
+                secretKeyRef:
+                  name: {{ if .Values.certificate.elasticsearch.enabled }}{{ include "search-service.certificate.elasticsearchSecretName" . }}{{ else }}{{ .Values.elasticsearch.configurationSecretName }}{{ end }}
+                  key: {{ if .Values.certificate.elasticsearch.enabled }}ca.crt{{ else }}cacert{{ end }}
+            {{- end }}
+            - name: ELASTICSEARCH_INDEX_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.elasticsearch.credentialsSecretName }}
+                  key: index
+            - name: ELASTICSEARCH_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.elasticsearch.credentialsSecretName }}
+                  key: username
+            - name: ELASTICSEARCH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.elasticsearch.credentialsSecretName }}
+                  key: password
+            {{- if .Values.indexer.enabled }}
+            - name: SEARCH_INDEXER_WEBHOOK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.indexer.webhook.secretName }}
+                  key: token
+            {{- end }}
           {{- with .Values.container.resources }}
           resources:
             {{- toYaml . | nindent 12 }}

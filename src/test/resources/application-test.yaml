@@ -1,0 +1,4 @@
+data-platform:
+  search:
+    proxy:
+      type: elastic

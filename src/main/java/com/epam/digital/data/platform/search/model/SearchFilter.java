@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 EPAM Systems.
+ * Copyright 2026 EPAM Systems.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,9 +14,21 @@
  * limitations under the License.
  */
 
-package com.epam.digital.data.platform.search.config;
+package com.epam.digital.data.platform.search.model;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
+import java.util.List;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.Setter;
 
-@ConfigurationProperties(prefix = "strapi")
-public record StrapiProperties(String baseUrl) {}
+@Getter
+@Setter
+@Builder
+public class SearchFilter {
+  private String query;
+  private String locale;
+  private String type;
+  private String category;
+  private String date;
+  private List<Object> searchAfter;
+}

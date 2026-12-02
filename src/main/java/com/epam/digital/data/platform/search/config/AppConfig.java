@@ -20,5 +20,10 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@EnableConfigurationProperties({StrapiProperties.class, HttpClientProperties.class})
+@EnableConfigurationProperties({
+    HttpClientProperties.class,
+    ElasticsearchProperties.class,
+    WebhookSecurityProperties.class,
+    ReindexProperties.class
+})
 public class AppConfig {}

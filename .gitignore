@@ -27,5 +27,3 @@ nbdist/
 /mvnw.cmd
 /mvnw
 
-### Java classes ###
-target/

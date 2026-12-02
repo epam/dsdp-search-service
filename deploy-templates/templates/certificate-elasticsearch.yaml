@@ -1,0 +1,19 @@
+{{- if .Values.certificate.elasticsearch.enabled }}
+{{- $suffix := printf "-elasticsearch.%s.%s" .Release.Namespace .Values.clusterName }}
+{{- $releaseNameMaxLength := int (sub 64 (len $suffix)) }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ printf "%s-elasticsearch" (include "search-service.name" . | trunc 49 | trimSuffix "-") }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "search-service.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "search-service.certificate.elasticsearchSecretName" . }}
+  commonName: {{ printf "%s%s" (trimAll "-" (trunc $releaseNameMaxLength .Release.Name)) $suffix }}
+  usages:
+    - client auth
+  issuerRef:
+    name: {{ .Values.certificate.issuerName }}
+    kind: ClusterIssuer
+{{- end }}

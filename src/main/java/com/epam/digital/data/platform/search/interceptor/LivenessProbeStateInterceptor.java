@@ -19,8 +19,8 @@ package com.epam.digital.data.platform.search.interceptor;
 import com.epam.digital.data.platform.starter.actuator.livenessprobe.LivenessStateHandler;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
-import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 

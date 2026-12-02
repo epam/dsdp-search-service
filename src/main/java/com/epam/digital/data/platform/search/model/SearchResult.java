@@ -24,10 +24,9 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "Search result")
 public record SearchResult(
-    @Schema(description = "Services matching the search criteria")
-    List<SearchableEntity> services,
-    @Schema(description = "Guides matching the search criteria")
-    List<SearchableEntity> guides,
-    @Schema(description = "News matching the search criteria")
-    List<SearchableEntity> news) {
+    @Schema(description = "Entities matching the search criteria, ordered by relevance")
+    List<SearchableEntity> items,
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    @Schema(description = "Sort values for pagination (search_after cursor)")
+    List<Object> searchAfter) {
 }

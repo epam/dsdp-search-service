@@ -7,4 +7,85 @@ metadata:
     {{- include "search-service.labels" . | nindent 4 }}
 data:
   application.yaml: |-
-    # Add configuration
+    spring:
+      elasticsearch:
+        uris: "https://${ELASTICSEARCH_ADDRESS1}:${ELASTICSEARCH_PORT},https://${ELASTICSEARCH_ADDRESS2}:${ELASTICSEARCH_PORT},https://${ELASTICSEARCH_ADDRESS3}:${ELASTICSEARCH_PORT}"
+        username: ${ELASTICSEARCH_USER}
+        password: ${ELASTICSEARCH_PASSWORD}
+        {{- if .Values.elasticsearch.ssl.verifyCerts }}
+        restclient:
+          ssl:
+            bundle: elasticsearch-ca
+        {{- end }}
+      {{- if .Values.elasticsearch.ssl.verifyCerts }}
+      ssl:
+        bundle:
+          pem:
+            elasticsearch-ca:
+              truststore:
+                certificate: "${ELASTICSEARCH_CACERT}"
+      {{- end }}
+      threads:
+        virtual:
+          enabled: {{ .Values.config.spring.threads.virtual.enabled }}
+    elasticsearch:
+      read-alias: ${ELASTICSEARCH_INDEX_BASE}-content-read-idx
+      write-alias: ${ELASTICSEARCH_INDEX_BASE}-content-write-idx
+      template-id: ${ELASTICSEARCH_INDEX_BASE}-content-search
+      ssl:
+        verify-certs: {{ .Values.elasticsearch.ssl.verifyCerts }}
+    strapi:
+      base-url: "{{ .Values.strapi.baseUrl }}"
+    data-platform:
+      search:
+        proxy:
+          type: elastic
+    search:
+      indexer:
+        enabled: {{ .Values.indexer.enabled }}
+        webhook:
+          token: ${SEARCH_INDEXER_WEBHOOK_TOKEN}
+        reindex:
+          locales: {{ .Values.indexer.reindex.locales | toJson }}
+          batch-size: {{ .Values.indexer.reindex.batchSize }}
+          bulk-size: {{ .Values.indexer.reindex.bulkSize }}
+          fetch-concurrency: {{ .Values.indexer.reindex.fetchConcurrency }}
+          types:
+            {{- range $typeName, $typeConfig := .Values.indexer.reindex.types }}
+            {{ $typeName }}:
+              collection: {{ $typeConfig.collection }}
+              id-prefix: {{ $typeConfig.idPrefix }}
+              content-field: {{ $typeConfig.contentField }}
+            {{- end }}
+    management:
+      endpoints:
+        web:
+          exposure:
+            include: {{ if eq (default "" .Values.global.deploymentMode) "development" }}'*'{{ else }}'health, prometheus'{{ end }}
+{{- if eq (default "" .Values.global.deploymentMode) "development" }}
+      endpoint:
+        health:
+          show-details: always
+        loggers:
+          access: read-only
+{{- else }}
+      endpoint:
+        health:
+          show-details: when-authorized
+        loggers:
+          access: read-only
+{{- end }}
+{{- if .Values.jaegerTracing.enabled }}
+      opentelemetry:
+        enabled: true
+        tracing:
+          export:
+            otlp:
+              endpoint: {{ .Values.otelExporter.endpoint }}
+{{- end }}
+
+    springdoc:
+      api-docs:
+        enabled: {{ eq .Values.global.deploymentMode "development" }}
+      swagger-ui:
+        enabled: {{ eq .Values.global.deploymentMode "development" }}

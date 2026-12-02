@@ -17,13 +17,23 @@
 package com.epam.digital.data.platform.search.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
+import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
+@JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "Searchable entity")
 public record SearchableEntity(
     @Schema(description = "Unique identifier of the entity", example = "example-id-01")
     String documentId,
+    @Schema(description = "Content type of the entity", example = "service")
+    String type,
     @Schema(description = "Title of the entity", example = "Obtain Driver License")
-    String title) {
+    String title,
+    @Schema(description = "Tags associated with the entity", example = "[\"driver\",\"license\"]")
+    List<String> tags,
+    @Schema(description = "Highlighted fragments per field from the search match")
+    Map<String, List<String>> highlights) {
 }

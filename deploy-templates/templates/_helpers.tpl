@@ -51,6 +51,19 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
+Elasticsearch index name prefix.
+Emits the per-env prefix followed by a hyphen separator (e.g. "dev1-"), or nothing when unset,
+so index/alias/template names collapse to their unprefixed defaults on shared envs.
+*/}}
+{{- define "search-service.indexPrefix" -}}
+{{- with .Values.elasticsearch.indexPrefix }}{{ . }}-{{ end }}
+{{- end -}}
+
+{{- define "search-service.certificate.elasticsearchSecretName" -}}
+{{- printf "%s-client-tls-elasticsearch" (include "search-service.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end }}
+
+{{/*
 Create the name of the service account to use
 */}}
 {{- define "search-service.serviceAccountName" -}}
